@@ -13,8 +13,6 @@ import logging
 import sys
 from pathlib import Path
 
-import pandas as pd
-
 from . import bygg as B
 from . import perioder as P
 from . import regneark
@@ -96,7 +94,6 @@ def hovedfunksjon(argv: list[str] | None = None) -> int:
         print(f"{ds.navn} – {ds.etiketter.get(kode, kode)} ({ds.enhet})")
         for periode, verdi in serie.items():
             print(f"  {P.norsk_kvartal(periode):>14}  {verdi:>14,.2f}")
-        _ = pd
         return 0
 
     return 1

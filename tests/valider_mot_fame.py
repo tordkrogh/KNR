@@ -16,7 +16,6 @@ import openpyxl
 import pandas as pd
 
 from knr import bygg
-from knr import perioder as P
 
 GAMMEL = Path("data/KNR_2kvartal_2026.xlsx")
 
@@ -149,7 +148,6 @@ def main() -> int:
     totalt_avvik = int(tab["avvik"].sum())
     print(f"\nTotalt sammenlignet: {int(tab['like'].sum()) + totalt_avvik} celler, "
           f"{totalt_avvik} med avvik > 1e-6 relativt.")
-    _ = P
     return 0
 
 

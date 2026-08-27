@@ -11,12 +11,9 @@ from __future__ import annotations
 
 import sys
 
-import pandas as pd
-
 from knr import bygg
 
 TOL_STOR = 0.5  # prosentpoeng
-TOL_LITEN = 0.05
 
 
 def _resultat(navn: str, ok: bool, detalj: str) -> tuple[str, bool, str]:
@@ -140,7 +137,6 @@ def main() -> int:
         )
     )
 
-    _ = pd, TOL_LITEN
     feil = [n for n, ok, _d in utfall if not ok]
     print()
     if feil:

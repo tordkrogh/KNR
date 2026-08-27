@@ -21,6 +21,56 @@ Regnearket skrives til `output/KNR_<kvartal>kvartal_<år>.xlsx`. SSB-svarene
 mellomlagres i `cache/`, slik at gjentatte kjøringer er raske og virker uten
 nett. `--oppfrisk` hopper over mellomlageret.
 
+## Arbeidsflyt ved ny publisering
+
+SSB publiserer kvartalsvis nasjonalregnskap omtrent seks uker etter kvartalets
+slutt: sist i februar, mai, august og november. Da er hele oppdateringen to
+kommandoer:
+
+```bash
+python -m knr.cli build --oppfrisk     # henter ferske tall og bygger regnearket
+python -m tests.sjekk_konsistens       # kontrollerer tallene
+```
+
+Skriptet finner selv siste publiserte kvartal, og bruker det tidligste «siste
+kvartal» blant tabellene, slik at ingen kolonne blir halvfull om en tabell
+ligger etter. Filnavnet følger kvartalet: `output/KNR_3kvartal_2026.xlsx`.
+Ingenting skal måtte endres i konfigurasjonen for et nytt kvartal.
+
+Tre ting er verdt å se på i den nye filen:
+
+- **«Les meg»** viser siste kvartal og når tallene ble hentet. Stemmer ikke
+  kvartalet med publiseringen du forventet, kjørte du sannsynligvis uten
+  `--oppfrisk`.
+- **`sjekk_konsistens`** må gi seks OK. Den fanger opp de feilene som faktisk
+  kan oppstå: at SSB har endret en kodeliste, byttet basisår, eller at en
+  tabell er publisert uten at en annen er det.
+- **Reviderte historiske tall.** SSB reviderer bakover ved hver publisering.
+  Det er normalt, men om du har sitert tall fra forrige runde, er de ikke
+  nødvendigvis de samme nå.
+
+### Når SSB skifter basisår
+
+Basisåret for faste priser flyttes med noen års mellomrom (nå 2023). Da endrer
+SSB navnet på statistikkvariabelen, og `sjekk_konsistens` feiler på
+deflatorsjekken. Rett `innhold` i de berørte `[[datasett]]`-blokkene i
+`config/knr.toml` og oppdater året i deflatorsjekken. Serienavnene i seg selv
+er stabile.
+
+### Når du vil ha nye serier med
+
+Legg koden inn i riktig liste under `[koder]` i `config/knr.toml`, på den raden
+du vil ha den, og bygg på nytt. Etiketten hentes fra SSB. Skal du hente en helt
+ny størrelse, legger du til en `[[datasett]]`-blokk. Skriptet stopper med en
+tydelig feilmelding om koden ikke finnes i tabellen, så en skrivefeil gir ikke
+en tom rad.
+
+### Om mellomlageret
+
+`cache/` inneholder rå SSB-svar. Uten `--oppfrisk` leses de derfra, som gjør at
+du kan bygge om filen uten nett – nyttig om du bare vil endre oppsett eller
+formatering. Mappen er utenfor Git og kan slettes når som helst.
+
 ## Hva ligger hvor
 
 | Fil | Innhold |

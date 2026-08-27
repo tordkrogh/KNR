@@ -19,9 +19,9 @@ import pandas as pd
 from openpyxl import Workbook
 from openpyxl.chart import LineChart, Reference
 from openpyxl.formatting.rule import ColorScaleRule
-from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
 from . import perioder as P
@@ -173,8 +173,9 @@ def _ark_les_meg(wb: Workbook, g: Grunnlag) -> None:
         "Prisvekst: implisitt deflator, ((løpende_t/løpende_t-4) / "
         "(faste_t/faste_t-4) - 1) × 100.",
         "Vekter: seriens andel av aggregatet i samme kvartal, i prosent.",
-        "Vekstbidrag: vekt fra forrige kvartal × volumvekst / 100, i "
-        "prosentpoeng.",
+        "Vekstbidrag: (x_t - x_t-1) / aggregat_t-1 × 100, i prosentpoeng. "
+        "Det er det samme som vekt_t-1 × volumvekst_t / 100 for poster med "
+        "positive nivåer, men gjelder også for lagerendring.",
         "Rullerende årsvekst: snittet av fire kvartaler mot snittet av de fire "
         "foregående.",
         "Driftsresultat publiseres bare årlig av SSB. Årstallet fordeles på "
@@ -199,8 +200,9 @@ def _ark_les_meg(wb: Workbook, g: Grunnlag) -> None:
         "DRIB-serien (driftsresultat inkludert blandet inntekt). SSBs åpne "
         "tabell 09170 publiserer bare driftsresultat (DRI), som er lavere.",
         "Vekstbidrag: det gamle arket brukte vekt fra samme kvartal i "
-        "EFNULAGER-arket og forrige kvartal i SANV-arket. Her brukes forrige "
-        "kvartal i alle ark.",
+        "EFNULAGER-arket og forrige kvartal i SANV-arket, og kunne ikke "
+        "håndtere lagerendring. Bidraget regnes nå rett fra nivåtallene og "
+        "summerer til aggregatets vekst.",
         "Nivåtall for kvartaler tilbake i tid kan avvike fra det gamle arket "
         "fordi SSB reviderer historikken ved hver publisering.",
         "Arket «Forløp» er ikke med. Det bygget på en intern KVARTS-kjøring "

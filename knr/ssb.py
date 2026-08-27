@@ -92,16 +92,6 @@ class SSBKlient:
                 return list(var["values"])
         raise SSBFeil(f"Tabell {tabell} har ingen variabel {dim!r}")
 
-    def etiketter(self, tabell: str, dim: str) -> dict[str, str]:
-        """kode (lowercase) -> valueText fra SSB-metadata."""
-        meta = self.metadata(tabell)
-        for var in meta["variables"]:
-            if var["code"] == dim:
-                return {
-                    k.lower(): t for k, t in zip(var["values"], var["valueTexts"])
-                }
-        raise SSBFeil(f"Tabell {tabell} har ingen variabel {dim!r}")
-
     # -- data -------------------------------------------------------------
 
     def hent_datasett(
@@ -155,7 +145,6 @@ class SSBKlient:
         svar: dict, tabell: str, dim: str, innhold: str, koder: list[str]
     ) -> list[Serie]:
         dims = svar["id"]
-        størrelser = dict(zip(dims, svar["size"]))
         idx = {d: i for i, d in enumerate(dims)}
 
         kode_dim = svar["dimension"][dim]["category"]
@@ -204,7 +193,6 @@ class SSBKlient:
                     verdier=verdier,
                 )
             )
-        _ = størrelser
         return serier
 
 
