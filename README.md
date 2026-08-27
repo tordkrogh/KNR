@@ -71,6 +71,12 @@ en tom rad.
 du kan bygge om filen uten nett – nyttig om du bare vil endre oppsett eller
 formatering. Mappen er utenfor Git og kan slettes når som helst.
 
+Merk at spørrenøkkelen inneholder listen over kvartaler. Et nytt kvartal gir
+derfor en ny fil ved siden av den gamle, så forrige publiserings tall ligger
+faktisk igjen i mappen. Det er utgangspunktet for årgangsarkivet i punkt 1 i
+`docs/videre-arbeid.md` – men før den mappen slettes, er de tallene tapt, og de
+kan ikke hentes tilbake fra SSBs API i ettertid.
+
 ## Hva ligger hvor
 
 | Fil | Innhold |
@@ -86,6 +92,7 @@ formatering. Mappen er utenfor Git og kan slettes når som helst.
 | `data/` | Det gamle arket, som referanse |
 | `docs/kildekart.md` | Hvilken SSB-tabell og kode hver gamle FAME-serie svarer til |
 | `docs/produksjonssiden.md` | BNP Fastlands-Norge bygget fra næringenes bruttoprodukt, og vekst korrigert for volatile næringer |
+| `docs/videre-arbeid.md` | Oppfølgingspunkter og åpne spørsmål |
 
 ## Å endre innhold
 
