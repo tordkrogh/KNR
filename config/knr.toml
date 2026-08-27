@@ -1,0 +1,765 @@
+# -----------------------------------------------------------------------------
+# Konfigurasjon for KNR-regnearket.
+#
+# Alle serier hentes fra SSBs åpne statistikkbank-API (PxWebApi v0) og erstatter
+# de gamle FAMEData()-kallene i Excel-arket. Filen er ment å redigeres: legg til
+# eller fjern koder i [koder], eller datasett/avledninger nedenfor, og kjør
+#     python -m knr.cli build
+# på nytt.
+# -----------------------------------------------------------------------------
+
+[kjoring]
+# Første kvartal som hentes fra SSB. Historikken brukes til lag, firekvartals-
+# vekst og rullerende snitt, og er derfor lengre enn visningsvinduet.
+hent_fra = "2008K1"
+# Siste kvartal. "auto" = siste publiserte kvartal i SSB-tabellene.
+hent_til = "auto"
+# Antall kvartaler som vises i de brede presentasjonsarkene.
+# Det gamle arket brukte LASTVALUE()-40, dvs. 41 kvartaler.
+vindu_kvartaler = 41
+sprak = "no"
+
+# -----------------------------------------------------------------------------
+# Kodelister. Rekkefølgen her er radrekkefølgen i regnearket.
+# Etiketter hentes automatisk fra SSB-metadata (inkl. ¬-nivåmarkering).
+# -----------------------------------------------------------------------------
+
+[koder]
+# Makroøkonomiske hovedstørrelser, tabell 09190.
+makro = [
+  "koh.nrpriv", "koh.nr61_", "koh.nr61vare", "koh.nr61tjen", "koh.nr61L8",
+  "koh.nr61L9", "koi.nr66_", "koo.nroff", "koo.nr64_", "koo.nr64sivil",
+  "koo.nr6401", "koo.nr65_", "bif.nr83_6", "bif.nr83oljroer", "bif.pub8X50A",
+  "bif.nr83_6fn", "bif.nr83_6fnxof", "bif.nr83naer", "bif.nr8307",
+  "bif.nr83rest", "bif.nr83indberg", "bif.nr83vare", "bif.nr8368",
+  "bif.nr84_5", "biv.nr0890", "bil.nr8lu_", "bif.nr8_", "makrok.nrianv",
+  "makrok.nrefn", "makrok.nreoff", "eks.nrtot", "eks.nrtradvare",
+  "eks.puboljegs", "eks.nrskiplfly", "eks.nrtjen", "makrok.nrsanv",
+  "imp.nrtot", "imp.nrtradvare", "imp.puboljegs", "imp.nrskiplfly",
+  "imp.nrtjen", "bnpb.nr23_9", "bnpb.nr23_9fn", "bnpb.nr23oljsj",
+  "bnpb.nr23_6fn", "bnpb.nr23_6fnxof", "bnpb.nr23indberg", "bnpb.nr23vare",
+  "bnpb.nr23ptjfn", "bnpb.nr24_5", "bnpb.nr29korr",
+]
+
+# Næringsinndeling. Brukes for bruttoprodukt, sysselsetting, timeverk,
+# bruttoinvestering og driftsresultat, slik at alle næringsark har identiske
+# rader og kan settes opp mot hverandre.
+naering = [
+  "nr23_6", "pub2X01_02", "pub2X03", "pub2X05", "nr2X06_09", "pub2X06",
+  "pub2X09", "nr23ind", "pub2X10_12", "nr2310", "nr2312", "pub2X13_15",
+  "nr2315", "nr2316", "pub2X18", "pub2X19_21", "nr2319", "pub2X22_23",
+  "pub2X24", "pub2X25_28", "pub2X29_30", "pub2X31_32", "pub2X33", "pub2X35",
+  "pub2X36_39", "pub2X41_43", "pub2X45_47", "pub2X49B", "pub2X50A",
+  "pub2X49A_52", "pub2X53", "pub2X55_56", "pub2X58_63", "pub2X64_66",
+  "pub2X68A", "pub2X68B", "pub2X69_75", "pub2X77_82", "pub2X84", "pub2X85",
+  "pub2X86_88", "pub2X90_97", "nr24_5", "nr24_", "nr24sivil", "nr2482",
+  "nr25_", "nr23_6fn", "nr23fn", "nr23mark", "nrimark",
+]
+
+# Produktgrupper som trengs for fastlandseksport (utenriks sjøfart og
+# rørtransport skilles ut fra eksport/import av tjenester).
+produkt_utenriks = ["pub501", "pub495"]
+
+# Bruttoinvestering etter kapitalart. Denne inndelingen fantes ikke i det gamle
+# arket, men ligger i samme SSB-tabell (09183).
+kapitalart = [
+  "NR0815", "NR08OLJE", "NR0838", "NR0841", "NR08TRANSP", "NR0855",
+  "NR0860", "NR0879", "NR0890",
+]
+
+# -----------------------------------------------------------------------------
+# Datasett hentet direkte fra SSB.
+#   tabell   – SSB-tabellnummer
+#   dim      – navn på klassifikasjonsvariabelen i tabellen
+#   koder    – nøkkel i [koder]
+#   innhold  – ContentsCode i tabellen
+# -----------------------------------------------------------------------------
+
+[[datasett]]
+id = "makro_fast_sa"
+gruppe = "makro"
+navn = "Faste priser, sesongjustert"
+tabell = "09190"
+dim = "Makrost"
+koder = "makro"
+innhold = "FastePriserSesJust"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "makro_fast_u"
+gruppe = "makro"
+navn = "Faste priser, ujustert"
+tabell = "09190"
+dim = "Makrost"
+koder = "makro"
+innhold = "Faste"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "makro_lopende_u"
+gruppe = "makro"
+navn = "Løpende priser, ujustert"
+tabell = "09190"
+dim = "Makrost"
+koder = "makro"
+innhold = "Priser"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "makro_lopende_sa"
+gruppe = "makro"
+navn = "Løpende priser, sesongjustert"
+tabell = "09190"
+dim = "Makrost"
+koder = "makro"
+innhold = "PriserSesJust"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "bnpb_fast_sa"
+gruppe = "naering"
+navn = "Bruttoprodukt i basisverdi. Faste priser, sesongjustert"
+tabell = "09171"
+dim = "NACE"
+koder = "naering"
+innhold = "BNPB2ses"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "bnpb_fast_u"
+gruppe = "naering"
+navn = "Bruttoprodukt i basisverdi. Faste priser, ujustert"
+tabell = "09171"
+dim = "NACE"
+koder = "naering"
+innhold = "BNPB2"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "bnpb_lopende_u"
+gruppe = "naering"
+navn = "Bruttoprodukt i basisverdi. Løpende priser, ujustert"
+tabell = "09171"
+dim = "NACE"
+koder = "naering"
+innhold = "BNPB"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "sysselsatte_sa"
+gruppe = "naering"
+navn = "Sysselsatte personer, sesongjustert"
+tabell = "09175"
+dim = "NACE"
+koder = "naering"
+innhold = "SysselsSesJust"
+enhet = "1 000 personer"
+
+[[datasett]]
+id = "sysselsatte_u"
+gruppe = "naering"
+navn = "Sysselsatte personer, ujustert"
+tabell = "09175"
+dim = "NACE"
+koder = "naering"
+innhold = "Sysselsatte"
+enhet = "1 000 personer"
+
+[[datasett]]
+id = "timeverk_sa"
+gruppe = "naering"
+navn = "Utførte timeverk, sesongjustert"
+tabell = "09175"
+dim = "NACE"
+koder = "naering"
+innhold = "TimeverkSesJust"
+enhet = "mill. timeverk"
+
+[[datasett]]
+id = "timeverk_u"
+gruppe = "naering"
+navn = "Utførte timeverk, ujustert"
+tabell = "09175"
+dim = "NACE"
+koder = "naering"
+innhold = "Timeverk"
+enhet = "mill. timeverk"
+
+[[datasett]]
+id = "bruttoinv_fast_sa"
+gruppe = "naering"
+navn = "Bruttoinvestering. Faste priser, sesongjustert"
+tabell = "09183"
+dim = "NACE"
+koder = "naering"
+innhold = "FastePriserSes"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "bruttoinv_lopende_u"
+gruppe = "naering"
+navn = "Bruttoinvestering. Løpende priser, ujustert"
+tabell = "09183"
+dim = "NACE"
+koder = "naering"
+innhold = "LPriser"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "eksport_fast_sa"
+gruppe = "produkt_utenriks"
+navn = "Eksport. Faste priser, sesongjustert"
+tabell = "09177"
+dim = "Produkter"
+koder = "produkt_utenriks"
+innhold = "FpriserSes"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "eksport_fast_u"
+gruppe = "produkt_utenriks"
+navn = "Eksport. Faste priser, ujustert"
+tabell = "09177"
+dim = "Produkter"
+koder = "produkt_utenriks"
+innhold = "Fpriser"
+enhet = "mill. kr"
+
+[[datasett]]
+id = "import_fast_sa"
+gruppe = "produkt_utenriks"
+navn = "Import. Faste priser, sesongjustert"
+tabell = "09178"
+dim = "Produkter"
+koder = "produkt_utenriks"
+innhold = "FpriserSes"
+enhet = "mill. kr"
+
+# Driftsresultat publiseres bare årlig (tabell 09170). Datasettet hentes som
+# årstall og fordeles på kvartaler etter antall dager, som er den samme metoden
+# FAME-serien DRI.*.VR bygget på.
+[[datasett]]
+id = "driftsresultat_aar"
+gruppe = "naering"
+navn = "Driftsresultat. Løpende priser (årstall)"
+tabell = "09170"
+dim = "NACE"
+koder = "naering"
+innhold = "DRI"
+enhet = "mill. kr"
+frekvens = "aar"
+kvartalsfordeling = "dager"
+
+# -----------------------------------------------------------------------------
+# Avledede størrelser. Alt som før var Excel-formler beregnes her.
+#   op = qoq              vekst fra foregående kvartal, prosent
+#   op = yoy              vekst fra samme kvartal året før, prosent
+#   op = roll4            rullerende firekvartalers vekst, prosent
+#   op = diff             endring i nivå fra foregående kvartal
+#   op = deflator         prisindeks = løpende / faste (kilde: [løpende, faste])
+#   op = deflator_yoy     prisvekst fra samme kvartal året før, prosent
+#   op = andel            andel av nevner, prosent
+#   op = vekstbidrag      andel_{t-1} x vekst_t / 100, prosentpoeng
+#   op = ratio            forholdstall mellom to datasett
+# -----------------------------------------------------------------------------
+
+[[avledet]]
+id = "makro_volumvekst"
+gruppe = "makro"
+navn = "Volumvekst fra foregående kvartal, sesongjustert"
+op = "qoq"
+kilde = "makro_fast_sa"
+enhet = "prosent"
+
+[[avledet]]
+id = "makro_volumvekst_yoy"
+gruppe = "makro"
+navn = "Volumvekst fra samme kvartal året før, ujustert"
+op = "yoy"
+kilde = "makro_fast_u"
+enhet = "prosent"
+
+[[avledet]]
+id = "makro_volumvekst_roll4"
+gruppe = "makro"
+navn = "Rullerende firekvartalers volumvekst, sesongjustert"
+op = "roll4"
+kilde = "makro_fast_sa"
+enhet = "prosent"
+
+[[avledet]]
+id = "makro_prisindeks"
+gruppe = "makro"
+navn = "Prisdeflator, ujustert (faste priser = 100 i basisåret)"
+op = "deflator"
+kilde = ["makro_lopende_u", "makro_fast_u"]
+enhet = "indeks"
+
+[[avledet]]
+id = "makro_prisvekst"
+gruppe = "makro"
+navn = "Prisvekst fra samme kvartal året før, ujustert"
+op = "deflator_yoy"
+kilde = ["makro_lopende_u", "makro_fast_u"]
+enhet = "prosent"
+
+[[avledet]]
+id = "makro_vekter_efn"
+gruppe = "makro"
+navn = "Vekter. Andel av etterspørsel fra Fastlands-Norge (ekskl. lager)"
+op = "andel"
+kilde = "makro_fast_sa"
+nevner = "makrok.nrefn"
+enhet = "prosent"
+
+[[avledet]]
+id = "makro_bidrag_efn"
+gruppe = "makro"
+navn = "Vekstbidrag til etterspørsel fra Fastlands-Norge (ekskl. lager)"
+op = "vekstbidrag"
+kilde = "makro_fast_sa"
+nevner = "makrok.nrefn"
+enhet = "prosentpoeng"
+
+[[avledet]]
+id = "makro_vekter_sanv"
+gruppe = "makro"
+navn = "Vekter. Andel av samlet sluttanvendelse"
+op = "andel"
+kilde = "makro_fast_sa"
+nevner = "makrok.nrsanv"
+enhet = "prosent"
+
+[[avledet]]
+id = "makro_bidrag_sanv"
+gruppe = "makro"
+navn = "Vekstbidrag til samlet sluttanvendelse"
+op = "vekstbidrag"
+kilde = "makro_fast_sa"
+nevner = "makrok.nrsanv"
+enhet = "prosentpoeng"
+
+[[avledet]]
+id = "makro_vekter_bnp"
+gruppe = "makro"
+navn = "Vekter. Andel av BNP Fastlands-Norge (markedsverdi)"
+op = "andel"
+kilde = "makro_fast_sa"
+nevner = "bnpb.nr23_9fn"
+enhet = "prosent"
+
+[[avledet]]
+id = "makro_bidrag_bnp"
+gruppe = "makro"
+navn = "Vekstbidrag til BNP Fastlands-Norge (markedsverdi)"
+op = "vekstbidrag"
+kilde = "makro_fast_sa"
+nevner = "bnpb.nr23_9fn"
+enhet = "prosentpoeng"
+
+[[avledet]]
+id = "makro_bidrag_bnp_tot"
+gruppe = "makro"
+navn = "Vekstbidrag til BNP i alt (markedsverdi)"
+op = "vekstbidrag"
+kilde = "makro_fast_sa"
+nevner = "bnpb.nr23_9"
+enhet = "prosentpoeng"
+
+[[avledet]]
+id = "bnpb_volumvekst"
+gruppe = "naering"
+navn = "Volumvekst i bruttoprodukt fra foregående kvartal, sesongjustert"
+op = "qoq"
+kilde = "bnpb_fast_sa"
+enhet = "prosent"
+
+[[avledet]]
+id = "bnpb_volumvekst_roll4"
+gruppe = "naering"
+navn = "Rullerende firekvartalers volumvekst i bruttoprodukt"
+op = "roll4"
+kilde = "bnpb_fast_sa"
+enhet = "prosent"
+
+[[avledet]]
+id = "bnpb_prisvekst"
+gruppe = "naering"
+navn = "Prisvekst i bruttoprodukt fra samme kvartal året før, ujustert"
+op = "deflator_yoy"
+kilde = ["bnpb_lopende_u", "bnpb_fast_u"]
+enhet = "prosent"
+
+[[avledet]]
+id = "bnpb_vekter"
+gruppe = "naering"
+navn = "Vekter. Andel av bruttoprodukt Fastlands-Norge, løpende priser"
+op = "andel"
+kilde = "bnpb_lopende_u"
+nevner = "nr23_6fn"
+enhet = "prosent"
+
+[[avledet]]
+id = "bnpb_vekter_sa"
+gruppe = "naering"
+navn = "Vekter. Andel av bruttoprodukt Fastlands-Norge, faste priser sesongjustert"
+op = "andel"
+kilde = "bnpb_fast_sa"
+nevner = "nr23_6fn"
+enhet = "prosent"
+
+[[avledet]]
+id = "bnpb_vekstbidrag"
+gruppe = "naering"
+navn = "Vekstbidrag til bruttoprodukt Fastlands-Norge"
+op = "vekstbidrag"
+kilde = "bnpb_fast_sa"
+nevner = "nr23_6fn"
+enhet = "prosentpoeng"
+
+[[avledet]]
+id = "sysselsatte_vekst"
+gruppe = "naering"
+navn = "Sysselsatte. Vekst fra foregående kvartal, sesongjustert"
+op = "qoq"
+kilde = "sysselsatte_sa"
+enhet = "prosent"
+
+[[avledet]]
+id = "sysselsatte_endring"
+gruppe = "naering"
+navn = "Sysselsatte. Endring fra foregående kvartal, sesongjustert"
+op = "diff"
+kilde = "sysselsatte_sa"
+enhet = "1 000 personer"
+
+[[avledet]]
+id = "timeverk_vekst"
+gruppe = "naering"
+navn = "Utførte timeverk. Vekst fra foregående kvartal, sesongjustert"
+op = "qoq"
+kilde = "timeverk_sa"
+enhet = "prosent"
+
+[[avledet]]
+id = "bruttoinv_volumvekst"
+gruppe = "naering"
+navn = "Bruttoinvestering. Volumvekst fra foregående kvartal, sesongjustert"
+op = "qoq"
+kilde = "bruttoinv_fast_sa"
+enhet = "prosent"
+
+[[avledet]]
+id = "produktivitet_sa"
+gruppe = "naering"
+navn = "Bruttoprodukt per utførte timeverk, sesongjustert"
+op = "ratio"
+kilde = ["bnpb_fast_sa", "timeverk_sa"]
+enhet = "mill. kr per mill. timeverk"
+
+[[avledet]]
+id = "produktivitet_vekst"
+gruppe = "naering"
+navn = "Produktivitetsvekst fra foregående kvartal, sesongjustert"
+op = "qoq"
+kilde = "produktivitet_sa"
+enhet = "prosent"
+
+[[avledet]]
+id = "driftsresultat_vekst_roll4"
+gruppe = "naering"
+navn = "Driftsresultat. Rullerende firekvartalers vekst"
+op = "roll4"
+kilde = "driftsresultat_aar"
+enhet = "prosent"
+
+# -----------------------------------------------------------------------------
+# Spesialserier som bygges av flere komponenter (tidligere hardkodede
+# Excel-formler i Hoved_VL.S).
+# -----------------------------------------------------------------------------
+
+[[spesial]]
+id = "fastlandseksport_fast_sa"
+navn = "Fastlandseksport (tradisjonelle varer + tjenester ekskl. utenriks sjøfart og rørtransport). Faste priser, sesongjustert"
+enhet = "mill. kr"
+# +/- (datasett, kode)
+ledd = [
+  ["+", "makro_fast_sa", "eks.nrtradvare"],
+  ["+", "makro_fast_sa", "eks.nrtjen"],
+  ["-", "eksport_fast_sa", "pub501"],
+  ["-", "eksport_fast_sa", "pub495"],
+]
+
+[[spesial]]
+id = "fastlandseksport_fast_u"
+navn = "Fastlandseksport. Faste priser, ujustert"
+enhet = "mill. kr"
+ledd = [
+  ["+", "makro_fast_u", "eks.nrtradvare"],
+  ["+", "makro_fast_u", "eks.nrtjen"],
+  ["-", "eksport_fast_u", "pub501"],
+  ["-", "eksport_fast_u", "pub495"],
+]
+
+# -----------------------------------------------------------------------------
+# Nøkkeltallsarket. Rekkefølgen er visningsrekkefølgen.
+# -----------------------------------------------------------------------------
+
+[nokkeltall]
+koder = [
+  "bnpb.nr23_9", "bnpb.nr23_9fn", "bnpb.nr23_6fn", "bnpb.nr23_6fnxof",
+  "bnpb.nr24_5", "koh.nrpriv", "koh.nr61vare", "koh.nr61tjen", "koo.nroff",
+  "bif.nr83_6", "bif.nr83_6fn", "bif.nr83_6fnxof", "bif.nr8368",
+  "bif.nr83oljroer", "makrok.nrefn", "makrok.nrsanv", "eks.nrtot",
+  "eks.nrtradvare", "eks.puboljegs", "imp.nrtot", "imp.nrtradvare",
+  "bil.nr8lu_",
+]
+
+# -----------------------------------------------------------------------------
+# Bruttoinvestering etter kapitalart – ny inndeling som ikke fantes i det gamle
+# arket, men som ligger i samme SSB-tabell.
+# -----------------------------------------------------------------------------
+
+[[datasett]]
+id = "bruttoinv_kapitalart_sa"
+gruppe = "kapitalart"
+navn = "Bruttoinvestering etter kapitalart. Faste priser, sesongjustert"
+tabell = "09183"
+dim = "NACE"
+koder = "kapitalart"
+innhold = "FastePriserSes"
+enhet = "mill. kr"
+
+[[avledet]]
+id = "bruttoinv_kapitalart_vekst"
+gruppe = "kapitalart"
+navn = "Bruttoinvestering etter kapitalart. Volumvekst fra foregående kvartal"
+op = "qoq"
+kilde = "bruttoinv_kapitalart_sa"
+enhet = "prosent"
+
+# -----------------------------------------------------------------------------
+# Produksjonssiden: BNP Fastlands-Norge bygget opp fra næringenes bruttoprodukt,
+# og vekstmål som korrigerer for volatile næringer.
+#
+# SSBs definisjon: BNP Fastlands-Norge er bruttoproduktet for all innenlandsk
+# produksjonsaktivitet utenom næringene utvinning av råolje og naturgass
+# (pub2X06), rørtransport (pub2X49B) og utenriks sjøfart (pub2X50A). Merk at
+# tjenester tilknyttet utvinning (pub2X09) er innenfor Fastlands-Norge.
+# Markedsverdi = basisverdi + produktavgifter og -subsidier (bnpb.nr29korr).
+# Se docs/produksjonssiden.md for etterprøvingen mot KNR-tallene.
+#
+# To operasjoner:
+#   aggregat            nivået i basis minus de valgte næringene. qoq på dette
+#                       gir veksten i restaggregatet.
+#   vekst_uten_bidrag   veksten i basis som om de valgte næringene var uendret.
+#                       Ikke reskalert, og derfor direkte sammenlignbar med den
+#                       publiserte veksten i Fastlands-Norge.
+# -----------------------------------------------------------------------------
+
+# Kontrollmål: SSB publiserer selv Fastlands-Norge utenom offentlig forvaltning
+# (bnpb.nr23_6fnxof). Dette aggregatet skal treffe den serien, og brukes som
+# regresjonstest på metoden i tests/sjekk_konsistens.py.
+[[avledet]]
+id = "fn_ekskl_offentlig"
+gruppe = "produksjon"
+navn = "Bruttoprodukt Fastlands-Norge utenom offentlig forvaltning. Faste priser, sesongjustert"
+op = "aggregat"
+kilde = "bnpb_fast_sa"
+basis = "nr23_6fn"
+naeringer = ["nr24_5"]
+enhet = "mill. kr"
+
+[[avledet]]
+id = "fn_ekskl_offentlig_vekst"
+gruppe = "produksjon"
+navn = "Volumvekst i Fastlands-Norge utenom offentlig forvaltning"
+op = "qoq"
+kilde = "fn_ekskl_offentlig"
+enhet = "prosent"
+
+# De fire små, volatile næringene: jordbruk og skogbruk, fiske og akvakultur,
+# kraftforsyning og tjenester tilknyttet utvinning. Til sammen om lag 6 prosent
+# av Fastlands-Norge, men de bidrar med 0,2 prosentpoeng eller mer til
+# kvartalsveksten i halvparten av kvartalene.
+[[avledet]]
+id = "fn_ekskl_volatile"
+gruppe = "produksjon"
+navn = "Bruttoprodukt Fastlands-Norge utenom jordbruk, fiske, kraft og utvinningstjenester. Faste priser, sesongjustert"
+op = "aggregat"
+kilde = "bnpb_fast_sa"
+basis = "nr23_6fn"
+naeringer = ["pub2X01_02", "pub2X03", "pub2X35", "pub2X09"]
+enhet = "mill. kr"
+
+[[avledet]]
+id = "fn_ekskl_volatile_vekst"
+gruppe = "produksjon"
+navn = "Volumvekst i Fastlands-Norge utenom jordbruk, fiske, kraft og utvinningstjenester"
+op = "qoq"
+kilde = "fn_ekskl_volatile"
+enhet = "prosent"
+
+[[avledet]]
+id = "fn_volatile_uendret"
+gruppe = "produksjon"
+navn = "Volumvekst i Fastlands-Norge som om jordbruk, fiske, kraft og utvinningstjenester var uendret"
+op = "vekst_uten_bidrag"
+kilde = "bnpb_fast_sa"
+basis = "nr23_6fn"
+naeringer = ["pub2X01_02", "pub2X03", "pub2X35", "pub2X09"]
+enhet = "prosent"
+
+# Samme utvalg som rad 89 i det gamle arket Bruttopr_VL.S: i tillegg holdes
+# offentlig forvaltning og boligtjenester utenfor.
+[[avledet]]
+id = "fn_markedsrettet"
+gruppe = "produksjon"
+navn = "Bruttoprodukt Fastlands-Norge utenom offentlig forvaltning, boligtjenester, kraft og fiske. Faste priser, sesongjustert"
+op = "aggregat"
+kilde = "bnpb_fast_sa"
+basis = "nr23_6fn"
+naeringer = ["nr24_5", "pub2X68B", "pub2X35", "pub2X03"]
+enhet = "mill. kr"
+
+[[avledet]]
+id = "fn_markedsrettet_vekst"
+gruppe = "produksjon"
+navn = "Volumvekst i Fastlands-Norge utenom offentlig forvaltning, boligtjenester, kraft og fiske"
+op = "qoq"
+kilde = "fn_markedsrettet"
+enhet = "prosent"
+
+# -----------------------------------------------------------------------------
+# Arkoppsett i utdatafilen. Rekkefølgen her er fanerekkefølgen.
+#   datasett  – id fra [[datasett]] eller [[avledet]]
+#   ark       – fanenavn (maks 31 tegn, Excel-grense)
+#   graf      – legg inn linjediagram for de øverste seriene
+# -----------------------------------------------------------------------------
+
+[[ark]]
+ark = "Makro faste priser SA"
+datasett = "makro_fast_sa"
+graf = true
+
+[[ark]]
+ark = "Makro volumvekst"
+datasett = "makro_volumvekst"
+
+[[ark]]
+ark = "Makro vekstbidrag EFN"
+datasett = "makro_bidrag_efn"
+merknad = "Bidraget er regnet som endring i posten dividert på aggregatet forrige kvartal. For importpostene er bidraget til BNP lik verdien med motsatt fortegn."
+
+[[ark]]
+ark = "Makro vekstbidrag BNP FN"
+datasett = "makro_bidrag_bnp"
+merknad = "Bidraget er regnet som endring i posten dividert på aggregatet forrige kvartal. For importpostene er bidraget til BNP lik verdien med motsatt fortegn."
+
+[[ark]]
+ark = "Makro vekstbidrag BNP i alt"
+datasett = "makro_bidrag_bnp_tot"
+merknad = "Bidraget er regnet som endring i posten dividert på aggregatet forrige kvartal. For importpostene er bidraget til BNP lik verdien med motsatt fortegn."
+
+[[ark]]
+ark = "Makro vekter EFN"
+datasett = "makro_vekter_efn"
+
+[[ark]]
+ark = "Makro faste priser U"
+datasett = "makro_fast_u"
+
+[[ark]]
+ark = "Makro løpende priser U"
+datasett = "makro_lopende_u"
+
+[[ark]]
+ark = "Makro prisvekst"
+datasett = "makro_prisvekst"
+
+[[ark]]
+ark = "Fastlands-BNP produksjon"
+tittel = "BNP Fastlands-Norge fra produksjonssiden, og vekst korrigert for volatile næringer"
+undertittel = "Volumvekst fra foregående kvartal i prosent, vekstbidrag i prosentpoeng, nivåer i mill. kr. Faste priser, sesongjustert. Se docs/produksjonssiden.md for definisjonene og etterprøvingen mot SSB."
+
+  [[ark.blokk]]
+  datasett = "bnpb_volumvekst"
+  koder = ["nr23_6fn", "nr23_6", "nr24_5"]
+
+  [[ark.blokk]]
+  datasett = "fn_ekskl_offentlig_vekst"
+
+  [[ark.blokk]]
+  datasett = "fn_ekskl_volatile_vekst"
+
+  [[ark.blokk]]
+  datasett = "fn_volatile_uendret"
+
+  [[ark.blokk]]
+  datasett = "fn_markedsrettet_vekst"
+
+  [[ark.blokk]]
+  datasett = "bnpb_vekstbidrag"
+  koder = ["pub2X01_02", "pub2X03", "pub2X35", "pub2X09", "pub2X68B", "nr24_5"]
+
+  [[ark.blokk]]
+  datasett = "bnpb_vekter_sa"
+  koder = ["pub2X01_02", "pub2X03", "pub2X35", "pub2X09", "pub2X68B", "nr24_5"]
+
+  [[ark.blokk]]
+  datasett = "fn_ekskl_volatile"
+
+  [[ark.blokk]]
+  datasett = "fn_markedsrettet"
+
+[[ark]]
+ark = "Bruttoprodukt SA"
+datasett = "bnpb_fast_sa"
+
+[[ark]]
+ark = "Bruttoprodukt volumvekst"
+datasett = "bnpb_volumvekst"
+
+[[ark]]
+ark = "Bruttoprodukt vekstbidrag"
+datasett = "bnpb_vekstbidrag"
+
+[[ark]]
+ark = "Bruttoprodukt løpende U"
+datasett = "bnpb_lopende_u"
+
+[[ark]]
+ark = "Bruttoprodukt prisvekst"
+datasett = "bnpb_prisvekst"
+
+[[ark]]
+ark = "Sysselsetting SA"
+datasett = "sysselsatte_sa"
+
+[[ark]]
+ark = "Sysselsetting endring"
+datasett = "sysselsatte_endring"
+
+[[ark]]
+ark = "Timeverk SA"
+datasett = "timeverk_sa"
+
+[[ark]]
+ark = "Produktivitet"
+datasett = "produktivitet_sa"
+
+[[ark]]
+ark = "Bruttoinvestering SA"
+datasett = "bruttoinv_fast_sa"
+
+[[ark]]
+ark = "Bruttoinvestering vekst"
+datasett = "bruttoinv_volumvekst"
+
+[[ark]]
+ark = "Investering kapitalart"
+datasett = "bruttoinv_kapitalart_sa"
+
+[[ark]]
+ark = "Driftsresultat"
+datasett = "driftsresultat_aar"
