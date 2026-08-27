@@ -1,0 +1,16 @@
+# Mellomlagrede SSB-svar. Bygges på nytt med --oppfrisk.
+cache/
+
+# Genererte filer
+output/
+analysis/
+
+# Det gamle FAME-arket holdes utenfor Git. Det inneholder en intern
+# KVARTS-kjøring og anslagsbaner i arket «Forløp». Legg filen i data/
+# lokalt for å kunne kjøre tests/valider_mot_fame.py.
+data/*.xlsx
+data/*.xlsm
+
+__pycache__/
+*.py[cod]
+.venv/
