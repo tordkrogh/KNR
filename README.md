@@ -42,7 +42,7 @@ Tre ting er verdt å se på i den nye filen:
 - **«Les meg»** viser siste kvartal og når tallene ble hentet. Stemmer ikke
   kvartalet med publiseringen du forventet, kjørte du sannsynligvis uten
   `--oppfrisk`.
-- **`sjekk_konsistens`** må gi seks OK. Den fanger opp de feilene som faktisk
+- **`sjekk_konsistens`** må gi ni OK. Den fanger opp de feilene som faktisk
   kan oppstå: at SSB har endret en kodeliste, byttet basisår, eller at en
   tabell er publisert uten at en annen er det.
 - **Reviderte historiske tall.** SSB reviderer bakover ved hver publisering.
@@ -85,6 +85,7 @@ formatering. Mappen er utenfor Git og kan slettes når som helst.
 | `tests/valider_mot_fame.py` | Sammenligner mot tallene i det gamle FAME-arket |
 | `data/` | Det gamle arket, som referanse |
 | `docs/kildekart.md` | Hvilken SSB-tabell og kode hver gamle FAME-serie svarer til |
+| `docs/produksjonssiden.md` | BNP Fastlands-Norge bygget fra næringenes bruttoprodukt, og vekst korrigert for volatile næringer |
 
 ## Å endre innhold
 
@@ -98,9 +99,11 @@ man trenger å røre koden:
   klassifikasjonsvariabel, kodeliste og `ContentsCode`.
 - **Beregne noe nytt**: legg til en `[[avledet]]`-blokk. Tilgjengelige
   operasjoner er `qoq`, `yoy`, `roll4`, `diff`, `deflator`, `deflator_yoy`,
-  `andel`, `vekstbidrag` og `ratio`.
+  `andel`, `vekstbidrag`, `ratio`, `aggregat` og `vekst_uten_bidrag`.
 - **Endre arkene**: `[[ark]]`-blokkene styrer fanerekkefølge, fanenavn, valgfri
-  merknad i undertittelen og om arket skal ha et linjediagram.
+  merknad i undertittelen og om arket skal ha et linjediagram. Et ark kan vise
+  ett helt datasett (`datasett = "id"`), eller flere utvalg satt opp mot
+  hverandre med `[[ark.blokk]]` og en `koder`-liste per blokk.
 - **Endre visningsvinduet**: `vindu_kvartaler` under `[kjoring]`. Det gamle
   arket viste 41 kvartaler (`LASTVALUE()-40`), som er standard her også.
 
@@ -111,6 +114,7 @@ man trenger å røre koden:
 | Les meg | Kilder, siste kvartal, hvordan filen bygges, avvik fra det gamle arket |
 | Nøkkeltall | Siste kvartal for hovedstørrelsene: nivå, volumvekst siste fire kvartaler, rullerende årsvekst, prisvekst og vekstbidrag |
 | Makro … (8 ark) | Hovedstørrelser i faste og løpende priser, volumvekst, prisvekst, vekter og vekstbidrag |
+| Fastlands-BNP produksjon | BNP Fastlands-Norge bygget fra produksjonssiden, med vekstmål som holder volatile næringer utenfor |
 | Bruttoprodukt … (5 ark) | Bruttoprodukt etter næring i faste og løpende priser, volumvekst, prisvekst og vekstbidrag |
 | Sysselsetting, Timeverk, Produktivitet | Sysselsatte personer og utførte timeverk etter næring, og bruttoprodukt per timeverk |
 | Bruttoinvestering (3 ark) | Investering etter næring og etter kapitalart |
@@ -162,6 +166,8 @@ Selve seriekodene er de samme i FAME og i SSB: FAME-navnet
 | Vekter | `x_t / aggregat_t × 100` |
 | Vekstbidrag | `(x_t - x_{t-1}) / aggregat_{t-1} × 100` |
 | Produktivitet | bruttoprodukt / utførte timeverk, begge sesongjustert |
+| Delaggregat | `basis - sum(valgte næringer)`, jf. `docs/produksjonssiden.md` |
+| Vekst uten bidrag | `vekst(basis) - sum(bidrag fra valgte næringer)` |
 
 Vekstbidraget regnes direkte fra nivåtallene. Det er det samme som
 `vekt_{t-1} × volumvekst_t / 100` for poster med positive nivåer, men uttrykket
@@ -176,10 +182,14 @@ python -m tests.sjekk_konsistens     # interne kontroller på tallene
 python -m tests.valider_mot_fame     # sammenligning mot det gamle arket
 ```
 
-`sjekk_konsistens` kontrollerer blant annet at deflatoren er 100 i basisåret,
-at vekstbidragene summerer til BNP-veksten, at driftsresultatets kvartaler
-summerer til årstallet, at næringene summerer til totalen, og at aggregatene i
-tabell 09183 og 09190 er identiske.
+`sjekk_konsistens` kjører ni kontroller: at deflatoren er 100 i basisåret, at
+vekstbidragene summerer til BNP-veksten, at driftsresultatets kvartaler summerer
+til årstallet, at næringene summerer til totalen, at aggregatene i tabell 09183
+og 09190 er identiske, at Fastlands-Norge er alle næringer minus utvinning,
+rørtransport og utenriks sjøfart, at BNP Fastlands-Norge i markedsverdi er
+basisverdi pluss produktavgifter, at delaggregat-metoden treffer SSBs egen serie
+for Fastlands-Norge utenom offentlig forvaltning, og at ingen serie mangler tall
+i siste kvartal.
 
 `valider_mot_fame` sammenligner celle for celle mot tallene i
 `data/KNR_2kvartal_2026.xlsx`. Faste priser og næringstall er i hovedsak

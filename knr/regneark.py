@@ -80,11 +80,10 @@ def skriv(g: Grunnlag, sti: str | Path) -> Path:
     _ark_nokkeltall(wb, g)
 
     for spec in g.konfig.get("ark", []):
-        ds_id = spec["datasett"]
-        if ds_id not in g.datasett:
-            LOG.warning("Hopper over arket %r: ukjent datasett %r", spec["ark"], ds_id)
+        blokker = _blokker(g, spec)
+        if blokker is None:
             continue
-        _ark_bredt(wb, g, g[ds_id], spec)
+        _ark_bredt(wb, g, blokker, spec)
 
     _ark_lang(wb, g)
     _ark_oppslag(wb, g)
@@ -319,22 +318,67 @@ def _ark_nokkeltall(wb: Workbook, g: Grunnlag) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _ark_bredt(wb: Workbook, g: Grunnlag, ds: Datasett, spec: dict) -> None:
+def _blokker(g: Grunnlag, spec: dict) -> list[Datasett] | None:
+    """Løs opp arkspesifikasjonen til datasettene som skal vises.
+
+    Et ark oppgir enten `datasett = "id"` for hele datasettet, eller en eller
+    flere `[[ark.blokk]]` med `datasett` og valgfritt `koder`, når bare noen
+    serier skal med. Returnerer None om noe mangler, slik at arket hoppes over.
+    """
+    if spec.get("blokk"):
+        oppsett = [
+            (b["datasett"], [k.lower() for k in b.get("koder", [])])
+            for b in spec["blokk"]
+        ]
+    else:
+        oppsett = [(spec["datasett"], [])]
+
+    mangler = [ds_id for ds_id, _ in oppsett if ds_id not in g.datasett]
+    if mangler:
+        LOG.warning("Hopper over arket %r: ukjente datasett %s", spec["ark"], mangler)
+        return None
+
+    ut = []
+    for ds_id, koder in oppsett:
+        ds = g[ds_id]
+        if not koder:
+            ut.append(ds)
+            continue
+        ukjente = [k for k in koder if k not in ds.ramme.columns]
+        if ukjente:
+            LOG.warning(
+                "Hopper over arket %r: %s finnes ikke i %s",
+                spec["ark"], ukjente, ds_id,
+            )
+            return None
+        ut.append(ds.kopi_med(ramme=ds.ramme[koder]))
+    return ut
+
+
+def _ark_bredt(
+    wb: Workbook, g: Grunnlag, datasett: list[Datasett], spec: dict
+) -> None:
+    """Bredt ark: kvartaler bortover, størrelser nedover.
+
+    Flere datasett på samme ark får hver sin mellomtittel, og hver rad beholder
+    tallformatet til sitt eget datasett. Det gjør det mulig å stille nivåer,
+    vekstrater og bidrag opp mot hverandre i én tabell.
+    """
     navn = spec["ark"][:31]
     ws = wb.create_sheet(navn)
     ws.sheet_view.showGridLines = False
 
     kvartaler = list(g.kvartaler)
-    ramme = ds.ramme.reindex(pd.PeriodIndex(kvartaler, freq="Q"))
-    # Noen aggregater i kodelistene publiseres ikke for alle størrelser
-    # (f.eks. markedsrettet virksomhet i løpende priser). Tomme rader utelates.
-    ramme = ramme.dropna(axis=1, how="all")
-    fmt = tallformat(ds.enhet)
+    kvindeks = pd.PeriodIndex(kvartaler, freq="Q")
+    flere = len(datasett) > 1
 
-    ws.cell(1, 1, ds.navn).font = F_TITTEL
-    undertekst = f"{ds.enhet}. Kilde: {ds.kilde}."
+    ws.cell(1, 1, spec.get("tittel") or datasett[0].navn).font = F_TITTEL
+    if flere:
+        undertekst = spec.get("undertittel", "") or "Se «Serieoversikt» for kilder."
+    else:
+        undertekst = f"{datasett[0].enhet}. Kilde: {datasett[0].kilde}."
     if spec.get("merknad"):
-        undertekst += " " + spec["merknad"]
+        undertekst = (undertekst + " " + spec["merknad"]).strip()
     ws.cell(2, 1, undertekst).font = F_UNDER
 
     hoderad = 4
@@ -348,40 +392,64 @@ def _ark_bredt(wb: Workbook, g: Grunnlag, ds: Datasett, spec: dict) -> None:
     for kol in range(1, 3 + len(kvartaler)):
         ws.cell(hoderad, kol).fill = FYLL_HODE
         ws.cell(hoderad, kol).border = KANT_HODE
-    ws.column_dimensions["A"].width = 54
+    ws.column_dimensions["A"].width = 62 if flere else 54
     ws.column_dimensions["B"].width = 16
 
     rad = hoderad + 1
-    for kode in ramme.columns:
-        etikett = ds.etiketter.get(kode, kode)
-        nivaa = ds.nivaa.get(kode, 0)
-        c = ws.cell(rad, 1, "    " * nivaa + etikett)
-        c.font = F_ETIKETT if nivaa else F_AGG
-        ws.cell(rad, 2, kode).font = Font(name="Consolas", size=9, color="808080")
-        for i, k in enumerate(kvartaler):
-            verdi = ramme.at[k, kode]
-            c = ws.cell(rad, 3 + i)
-            if not pd.isna(verdi):
-                c.value = float(verdi)
-            c.number_format = fmt
-            c.font = F_ETIKETT
-        rad += 1
+    prosentrader: list[int] = []
+    for ds in datasett:
+        # Noen aggregater i kodelistene publiseres ikke for alle størrelser
+        # (f.eks. markedsrettet virksomhet i løpende priser). Tomme rader
+        # utelates.
+        ramme = ds.ramme.reindex(kvindeks).dropna(axis=1, how="all")
+        if ramme.empty:
+            continue
+        fmt = tallformat(ds.enhet)
+
+        # Gruppetittel bare når datasettet har flere serier. For enkeltserier
+        # ville tittelen gjentatt radetiketten.
+        if flere and len(ramme.columns) > 1:
+            c = ws.cell(rad, 1, f"{ds.navn} ({ds.enhet})")
+            c.font = Font(name="Calibri", size=10, bold=True, color=BLA)
+            rad += 1
+
+        for kode in ramme.columns:
+            etikett = ds.etiketter.get(kode, kode)
+            nivaa = ds.nivaa.get(kode, 0)
+            if flere and len(ramme.columns) == 1:
+                etikett = f"{etikett} ({ds.enhet})"
+            c = ws.cell(rad, 1, "    " * nivaa + etikett)
+            c.font = F_ETIKETT if nivaa else F_AGG
+            ws.cell(rad, 2, kode).font = Font(
+                name="Consolas", size=9, color="808080"
+            )
+            for i, k in enumerate(kvartaler):
+                verdi = ramme.at[k, kode]
+                c = ws.cell(rad, 3 + i)
+                if not pd.isna(verdi):
+                    c.value = float(verdi)
+                c.number_format = fmt
+                c.font = F_ETIKETT
+            if ds.enhet in FARGESKALA_ENHETER:
+                prosentrader.append(rad)
+            rad += 1
 
     sluttrad = rad - 1
     sistekol = 2 + len(kvartaler)
 
     # Marker siste kvartal
     for r in range(hoderad, sluttrad + 1):
-        ws.cell(r, sistekol).fill = (
-            FYLL_HODE if r == hoderad else FYLL_SISTE
-        )
+        ws.cell(r, sistekol).fill = FYLL_HODE if r == hoderad else FYLL_SISTE
 
     ws.freeze_panes = ws.cell(hoderad + 1, 3)
     ws.auto_filter.ref = f"A{hoderad}:B{sluttrad}"
 
-    if ds.enhet in FARGESKALA_ENHETER:
+    if prosentrader:
+        omraade = " ".join(
+            f"C{r}:{get_column_letter(sistekol)}{r}" for r in prosentrader
+        )
         ws.conditional_formatting.add(
-            f"C{hoderad+1}:{get_column_letter(sistekol)}{sluttrad}",
+            omraade,
             ColorScaleRule(
                 start_type="percentile", start_value=5, start_color="F8696B",
                 mid_type="num", mid_value=0, mid_color="FFFFFF",
@@ -389,8 +457,8 @@ def _ark_bredt(wb: Workbook, g: Grunnlag, ds: Datasett, spec: dict) -> None:
             ),
         )
 
-    if spec.get("graf"):
-        _legg_til_graf(ws, hoderad, sluttrad, sistekol, ds)
+    if spec.get("graf") and not flere:
+        _legg_til_graf(ws, hoderad, sluttrad, sistekol, datasett[0])
 
 
 def _legg_til_graf(

@@ -242,6 +242,47 @@ def diff1(r: pd.DataFrame) -> pd.DataFrame:
     return r - r.shift(1)
 
 
+def aggregat(r: pd.DataFrame, basis: str, trekk_fra: list[str]) -> pd.Series:
+    """Delaggregat: basis minus en liste næringer.
+
+    Brukes til å bygge BNP Fastlands-Norge utenom valgte næringer, jf.
+    docs/produksjonssiden.md. I løpende priser er dette en eksakt identitet. I
+    kjedede faste priser er aggregatene kjedet hver for seg, så subtraksjonen er
+    eksakt i referanseåret og drifter bakover i tid. For vekstrater er utslaget
+    lite: metoden gjenskaper SSBs egen serie for Fastlands-Norge utenom
+    offentlig forvaltning med under 0,11 prosentpoengs avvik.
+    """
+    manglende = [k for k in [basis, *trekk_fra] if k not in r.columns]
+    if manglende:
+        raise KeyError(f"Kodene {manglende} finnes ikke i datasettet")
+    return r[basis] - r[trekk_fra].sum(axis=1, min_count=len(trekk_fra))
+
+
+def vekst_uten_bidrag(
+    r: pd.DataFrame, basis: str, holdt_utenfor: list[str]
+) -> pd.Series:
+    """Veksten i basis som om de utvalgte næringene hadde vært uendret.
+
+        vekst_t - sum over de utvalgte av (x_t - x_{t-1}) / basis_{t-1} * 100
+
+    Til forskjell fra aggregat() reskaleres ikke veksten opp til restaggregatets
+    størrelse. Målet svarer på «hva hadde veksten vært uten utslaget fra disse
+    næringene», og er derfor direkte sammenlignbart med den publiserte veksten.
+    """
+    manglende = [k for k in [basis, *holdt_utenfor] if k not in r.columns]
+    if manglende:
+        raise KeyError(f"Kodene {manglende} finnes ikke i datasettet")
+    vekst = (r[basis] / r[basis].shift(1) - 1) * 100
+    bidrag = (
+        r[holdt_utenfor]
+        .diff(1)
+        .sum(axis=1, min_count=len(holdt_utenfor))
+        .div(r[basis].shift(1))
+        * 100
+    )
+    return vekst - bidrag
+
+
 def deflator(lopende: pd.DataFrame, faste: pd.DataFrame) -> pd.DataFrame:
     """Implisitt prisdeflator, løpende/faste x 100."""
     return (lopende / faste) * 100
@@ -295,11 +336,33 @@ _TO_KILDER = {
 }
 # Operasjoner som tar ett datasett pluss en nevnerkode
 _MED_NEVNER = {"andel": andel, "vekstbidrag": vekstbidrag}
+# Operasjoner som bygger én serie av en basiskode og en liste næringer
+_MED_UTVALG = {"aggregat": aggregat, "vekst_uten_bidrag": vekst_uten_bidrag}
 
 
 def _bygg_avledet(spec: dict, datasett: dict[str, Datasett]) -> Datasett:
     op = spec["op"]
     kilde = spec["kilde"]
+
+    if op in _MED_UTVALG:
+        kd = datasett[kilde]
+        utvalg = [k.lower() for k in spec["naeringer"]]
+        basis = spec["basis"].lower()
+        serie = _MED_UTVALG[op](kd.ramme, basis, utvalg)
+        etiketter_utvalg = ", ".join(kd.etiketter.get(k, k) for k in utvalg)
+        return Datasett(
+            id=spec["id"],
+            gruppe=spec["gruppe"],
+            navn=spec["navn"],
+            enhet=spec["enhet"],
+            ramme=pd.DataFrame({spec["id"]: serie}),
+            kilde=(
+                f"beregnet: {op} fra {kilde}, basis {basis}, "
+                f"næringer holdt utenfor: {etiketter_utvalg}"
+            ),
+            etiketter={spec["id"]: spec["navn"]},
+            nivaa={spec["id"]: 0},
+        )
 
     if op in _EN_KILDE:
         kd = datasett[kilde]

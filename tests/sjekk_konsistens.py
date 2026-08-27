@@ -112,7 +112,50 @@ def main() -> int:
         )
     )
 
-    # 6. Alle serier skal ha tall i siste kvartal (unntatt årsdata).
+    # 6. Produksjonssiden: Fastlands-Norge er alle næringer utenom utvinning av
+    #    råolje og naturgass, rørtransport og utenriks sjøfart. I løpende priser
+    #    er dette en eksakt identitet. Jf. docs/produksjonssiden.md.
+    bpl = g["bnpb_lopende_u"].ramme
+    mkl = g["makro_lopende_u"].ramme
+    UTENFOR = ["pub2x06", "pub2x49b", "pub2x50a"]
+    d = (bpl["nr23_6"] - bpl[UTENFOR].sum(axis=1) - bpl["nr23_6fn"]).dropna()
+    utfall.append(
+        _resultat(
+            "Fastlands-Norge = næringer minus olje, rør, sjøfart",
+            bool(d.abs().max() < 5.0),
+            f"maks avvik {d.abs().max():.1f} mill. kr (løpende priser)",
+        )
+    )
+
+    # 7. BNP Fastlands-Norge i markedsverdi = bruttoprodukt i basisverdi pluss
+    #    produktavgifter og -subsidier.
+    d = (
+        bpl["nr23_6fn"] + mkl["bnpb.nr29korr"] - mkl["bnpb.nr23_9fn"]
+    ).dropna()
+    utfall.append(
+        _resultat(
+            "BNP FN markedsverdi = basisverdi + produktavgifter",
+            bool(d.abs().max() < 5.0),
+            f"maks avvik {d.abs().max():.1f} mill. kr (løpende priser)",
+        )
+    )
+
+    # 8. Regresjonstest på aggregat-operasjonen: vårt delaggregat for
+    #    Fastlands-Norge utenom offentlig forvaltning skal treffe SSBs egen
+    #    publiserte serie. Kjedede volumtall er ikke eksakt additive, så det er
+    #    veksten som testes, ikke nivået.
+    vaart = g["fn_ekskl_offentlig_vekst"].ramme["fn_ekskl_offentlig"]
+    ssb = g["makro_volumvekst"].ramme["bnpb.nr23_6fnxof"]
+    d = (vaart - ssb).dropna().loc[g.kvartaler[0]:]
+    utfall.append(
+        _resultat(
+            "Delaggregat treffer SSBs FN utenom offentlig",
+            bool(d.abs().max() < 0.2),
+            f"maks avvik {d.abs().max():.4f} pp, median {d.abs().median():.4f} pp",
+        )
+    )
+
+    # 9. Alle serier skal ha tall i siste kvartal (unntatt årsdata).
     mangler = []
     upublisert = 0
     for ds in g.datasett.values():

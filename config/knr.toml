@@ -400,6 +400,15 @@ nevner = "nr23_6fn"
 enhet = "prosent"
 
 [[avledet]]
+id = "bnpb_vekter_sa"
+gruppe = "naering"
+navn = "Vekter. Andel av bruttoprodukt Fastlands-Norge, faste priser sesongjustert"
+op = "andel"
+kilde = "bnpb_fast_sa"
+nevner = "nr23_6fn"
+enhet = "prosent"
+
+[[avledet]]
 id = "bnpb_vekstbidrag"
 gruppe = "naering"
 navn = "Vekstbidrag til bruttoprodukt Fastlands-Norge"
@@ -530,6 +539,98 @@ kilde = "bruttoinv_kapitalart_sa"
 enhet = "prosent"
 
 # -----------------------------------------------------------------------------
+# Produksjonssiden: BNP Fastlands-Norge bygget opp fra næringenes bruttoprodukt,
+# og vekstmål som korrigerer for volatile næringer.
+#
+# SSBs definisjon: BNP Fastlands-Norge er bruttoproduktet for all innenlandsk
+# produksjonsaktivitet utenom næringene utvinning av råolje og naturgass
+# (pub2X06), rørtransport (pub2X49B) og utenriks sjøfart (pub2X50A). Merk at
+# tjenester tilknyttet utvinning (pub2X09) er innenfor Fastlands-Norge.
+# Markedsverdi = basisverdi + produktavgifter og -subsidier (bnpb.nr29korr).
+# Se docs/produksjonssiden.md for etterprøvingen mot KNR-tallene.
+#
+# To operasjoner:
+#   aggregat            nivået i basis minus de valgte næringene. qoq på dette
+#                       gir veksten i restaggregatet.
+#   vekst_uten_bidrag   veksten i basis som om de valgte næringene var uendret.
+#                       Ikke reskalert, og derfor direkte sammenlignbar med den
+#                       publiserte veksten i Fastlands-Norge.
+# -----------------------------------------------------------------------------
+
+# Kontrollmål: SSB publiserer selv Fastlands-Norge utenom offentlig forvaltning
+# (bnpb.nr23_6fnxof). Dette aggregatet skal treffe den serien, og brukes som
+# regresjonstest på metoden i tests/sjekk_konsistens.py.
+[[avledet]]
+id = "fn_ekskl_offentlig"
+gruppe = "produksjon"
+navn = "Bruttoprodukt Fastlands-Norge utenom offentlig forvaltning. Faste priser, sesongjustert"
+op = "aggregat"
+kilde = "bnpb_fast_sa"
+basis = "nr23_6fn"
+naeringer = ["nr24_5"]
+enhet = "mill. kr"
+
+[[avledet]]
+id = "fn_ekskl_offentlig_vekst"
+gruppe = "produksjon"
+navn = "Volumvekst i Fastlands-Norge utenom offentlig forvaltning"
+op = "qoq"
+kilde = "fn_ekskl_offentlig"
+enhet = "prosent"
+
+# De fire små, volatile næringene: jordbruk og skogbruk, fiske og akvakultur,
+# kraftforsyning og tjenester tilknyttet utvinning. Til sammen om lag 6 prosent
+# av Fastlands-Norge, men de bidrar med 0,2 prosentpoeng eller mer til
+# kvartalsveksten i halvparten av kvartalene.
+[[avledet]]
+id = "fn_ekskl_volatile"
+gruppe = "produksjon"
+navn = "Bruttoprodukt Fastlands-Norge utenom jordbruk, fiske, kraft og utvinningstjenester. Faste priser, sesongjustert"
+op = "aggregat"
+kilde = "bnpb_fast_sa"
+basis = "nr23_6fn"
+naeringer = ["pub2X01_02", "pub2X03", "pub2X35", "pub2X09"]
+enhet = "mill. kr"
+
+[[avledet]]
+id = "fn_ekskl_volatile_vekst"
+gruppe = "produksjon"
+navn = "Volumvekst i Fastlands-Norge utenom jordbruk, fiske, kraft og utvinningstjenester"
+op = "qoq"
+kilde = "fn_ekskl_volatile"
+enhet = "prosent"
+
+[[avledet]]
+id = "fn_volatile_uendret"
+gruppe = "produksjon"
+navn = "Volumvekst i Fastlands-Norge som om jordbruk, fiske, kraft og utvinningstjenester var uendret"
+op = "vekst_uten_bidrag"
+kilde = "bnpb_fast_sa"
+basis = "nr23_6fn"
+naeringer = ["pub2X01_02", "pub2X03", "pub2X35", "pub2X09"]
+enhet = "prosent"
+
+# Samme utvalg som rad 89 i det gamle arket Bruttopr_VL.S: i tillegg holdes
+# offentlig forvaltning og boligtjenester utenfor.
+[[avledet]]
+id = "fn_markedsrettet"
+gruppe = "produksjon"
+navn = "Bruttoprodukt Fastlands-Norge utenom offentlig forvaltning, boligtjenester, kraft og fiske. Faste priser, sesongjustert"
+op = "aggregat"
+kilde = "bnpb_fast_sa"
+basis = "nr23_6fn"
+naeringer = ["nr24_5", "pub2X68B", "pub2X35", "pub2X03"]
+enhet = "mill. kr"
+
+[[avledet]]
+id = "fn_markedsrettet_vekst"
+gruppe = "produksjon"
+navn = "Volumvekst i Fastlands-Norge utenom offentlig forvaltning, boligtjenester, kraft og fiske"
+op = "qoq"
+kilde = "fn_markedsrettet"
+enhet = "prosent"
+
+# -----------------------------------------------------------------------------
 # Arkoppsett i utdatafilen. Rekkefølgen her er fanerekkefølgen.
 #   datasett  – id fra [[datasett]] eller [[avledet]]
 #   ark       – fanenavn (maks 31 tegn, Excel-grense)
@@ -575,6 +676,41 @@ datasett = "makro_lopende_u"
 [[ark]]
 ark = "Makro prisvekst"
 datasett = "makro_prisvekst"
+
+[[ark]]
+ark = "Fastlands-BNP produksjon"
+tittel = "BNP Fastlands-Norge fra produksjonssiden, og vekst korrigert for volatile næringer"
+undertittel = "Volumvekst fra foregående kvartal i prosent, vekstbidrag i prosentpoeng, nivåer i mill. kr. Faste priser, sesongjustert. Se docs/produksjonssiden.md for definisjonene og etterprøvingen mot SSB."
+
+  [[ark.blokk]]
+  datasett = "bnpb_volumvekst"
+  koder = ["nr23_6fn", "nr23_6", "nr24_5"]
+
+  [[ark.blokk]]
+  datasett = "fn_ekskl_offentlig_vekst"
+
+  [[ark.blokk]]
+  datasett = "fn_ekskl_volatile_vekst"
+
+  [[ark.blokk]]
+  datasett = "fn_volatile_uendret"
+
+  [[ark.blokk]]
+  datasett = "fn_markedsrettet_vekst"
+
+  [[ark.blokk]]
+  datasett = "bnpb_vekstbidrag"
+  koder = ["pub2X01_02", "pub2X03", "pub2X35", "pub2X09", "pub2X68B", "nr24_5"]
+
+  [[ark.blokk]]
+  datasett = "bnpb_vekter_sa"
+  koder = ["pub2X01_02", "pub2X03", "pub2X35", "pub2X09", "pub2X68B", "nr24_5"]
+
+  [[ark.blokk]]
+  datasett = "fn_ekskl_volatile"
+
+  [[ark.blokk]]
+  datasett = "fn_markedsrettet"
 
 [[ark]]
 ark = "Bruttoprodukt SA"
